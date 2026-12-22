@@ -497,9 +497,16 @@ namespace SpaceShooter
 #if WINDOWS && STEAM
         public class ManagedSteam
         {
+            private enum ESteamAPIInitResult
+            {
+                k_ESteamAPIInitResult_OK = 0,
+                k_ESteamAPIInitResult_FailedGeneric = 1,
+                k_ESteamAPIInitResult_NoSteamClient = 2,
+                k_ESteamAPIInitResult_VersionMismatch = 3,
+            };
+
             [DllImport("steam_api", CallingConvention = CallingConvention.Cdecl)]
-            [return: MarshalAs(UnmanagedType.I1)]
-            private static extern bool SteamAPI_Init();
+            private static extern ESteamAPIInitResult SteamAPI_InitFlat(IntPtr pOutErrMsg);
 
             [DllImport("steam_api", CallingConvention = CallingConvention.Cdecl)]
             private static extern void SteamAPI_Shutdown();
@@ -526,12 +533,6 @@ namespace SpaceShooter
                 int steamPipe,
                 [MarshalAs(UnmanagedType.LPStr)]
                     string pchVersion
-            );
-
-            [DllImport("steam_api", CallingConvention = CallingConvention.Cdecl)]
-            [return: MarshalAs(UnmanagedType.I1)]
-            private static extern bool SteamAPI_ISteamUserStats_RequestCurrentStats(
-                IntPtr instance
             );
 
             [DllImport("steam_api", CallingConvention = CallingConvention.Cdecl)]
@@ -639,7 +640,8 @@ namespace SpaceShooter
             {
                 try
                 {
-                    wasInit = SteamAPI_Init();
+                    ESteamAPIInitResult result = SteamAPI_InitFlat(IntPtr.Zero);
+                    wasInit = (result == ESteamAPIInitResult.k_ESteamAPIInitResult_OK);
                 }
                 catch
                 {
@@ -648,7 +650,7 @@ namespace SpaceShooter
                 if (wasInit)
                 {
                     IntPtr steamClient = SteamInternal_CreateInterface(
-                        "SteamClient017"
+                        "SteamClient023"
                     );
                     int steamUser = SteamAPI_GetHSteamUser();
                     int steamPipe = SteamAPI_GetHSteamPipe();
@@ -656,16 +658,14 @@ namespace SpaceShooter
                         steamClient,
                         steamUser,
                         steamPipe,
-                        "STEAMUSERSTATS_INTERFACE_VERSION011"
+                        "STEAMUSERSTATS_INTERFACE_VERSION013"
                     );
                     steamFriends = SteamAPI_ISteamClient_GetISteamFriends(
                         steamClient,
                         steamUser,
                         steamPipe,
-                        "SteamFriends017"
+                        "SteamFriends018"
                     );
-
-                    SteamAPI_ISteamUserStats_RequestCurrentStats(steamUserStats);
                 }
             }
 
